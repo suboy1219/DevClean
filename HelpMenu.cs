@@ -15,6 +15,9 @@ internal static class HelpMenu
         var instructions = new MenuItem { Header = "使用说明" };
         instructions.Click += (_, _) => Open(UpdateService.ProjectUrl + "#readme", owner);
         menu.Items.Add(instructions);
+        var project = new MenuItem { Header = "GitHub 项目主页" };
+        project.Click += (_, _) => Open(UpdateService.ProjectUrl, owner);
+        menu.Items.Add(project);
         var check = new MenuItem { Header = _checking ? "正在检测更新…" : "检测更新", IsEnabled = !_checking };
         check.Click += async (_, _) =>
         {
