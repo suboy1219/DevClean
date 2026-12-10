@@ -28,6 +28,12 @@ public partial class App : Application
             return;
         }
 
+        if (!Elevation.IsElevated && Elevation.RelaunchElevated())
+        {
+            Shutdown();
+            return;
+        }
+
         var window = new MainWindow();
         MainWindow = window;
         window.Show();

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DevClean.Models;
+using DevClean.Services;
 using DevClean.ViewModels;
 
 namespace DevClean;
@@ -11,6 +12,7 @@ namespace DevClean;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
+    private TrayIconService? _trayIcon;
 
     public MainWindow(bool demo = false)
     {
@@ -19,13 +21,53 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Loaded += OnLoaded;
-        Closed += (_, _) => _viewModel.Cancel();
+        StateChanged += OnStateChanged;
+        Closed += OnClosed;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnLoaded;
+        _viewModel.StartScheduledTempClean();
         await _viewModel.InitializeAsync();
+    }
+
+    private void OnStateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            HideToTray();
+        }
+    }
+
+    private void HideToTray()
+    {
+        _trayIcon ??= new TrayIconService(
+            () => Dispatcher.BeginInvoke(RestoreFromTray),
+            () => Dispatcher.BeginInvoke(ExitFromTray));
+        _trayIcon.Show();
+        Hide();
+    }
+
+    private void RestoreFromTray()
+    {
+        _trayIcon?.Hide();
+        WindowState = WindowState.Normal;
+        Show();
+        Activate();
+    }
+
+    private void ExitFromTray()
+    {
+        _trayIcon?.Hide();
+        Close();
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _trayIcon?.Dispose();
+        _trayIcon = null;
+        _viewModel.Cancel();
     }
 
     private void OnListDoubleClick(object sender, MouseButtonEventArgs e)

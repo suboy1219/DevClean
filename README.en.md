@@ -4,6 +4,8 @@
 
 English | [简体中文](README.md)
 
+Current version **v1.0.3** · [Changelog](CHANGELOG.md)
+
 A Windows disk cleanup tool built for developers. It scans system caches and developer
 toolchain caches, groups them by size and risk, and only deletes the items you select.
 Everything is based on a built-in allowlist: personal files and source code are never touched.
@@ -23,6 +25,8 @@ publish\DevClean.exe
 ```
 
 No .NET installation is required. The first scan usually takes 15-30 seconds.
+The normal GUI launch requests administrator rights automatically. If you cancel the UAC
+prompt, the app still opens with standard permissions and can be relaunched from the banner.
 
 To preview the UI without reading or deleting anything on this machine:
 
@@ -53,9 +57,13 @@ To preview the UI without reading or deleting anything on this machine:
 - Automatically selects `Safe` recommended items after each scan; adjust manually as needed
 - Risk levels: Safe / Caution / High risk; high-risk items stay unchecked and require
   an extra acknowledgement in the confirmation dialog
-- One-click relaunch as administrator for Windows Update, WinSxS, hibernation, and other
-  system-level items
+- Requests administrator rights automatically on GUI startup, with a standard-permission
+  fallback and manual retry
+- Minimizes to the system tray; double-click the tray icon to restore, or use its menu to
+  open or exit
 - Per-item results, skip reasons, and total space reclaimed after cleaning
+- Automatically cleans the user temp folder (`%TEMP%`) at 23:00 each day while the app is
+  running; closing the app stops the schedule
 - Local logs at `%LOCALAPPDATA%\DevClean\logs`
 - Headless CLI for automation and verification
 - Help menu with usage help, the GitHub project page, and manual update checks that open the release page

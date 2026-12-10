@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Threading;
 using DevClean.Models;
 using DevClean.Mvvm;
 using DevClean.Services;
@@ -14,11 +15,17 @@ namespace DevClean.ViewModels;
 
 public sealed class MainViewModel : ObservableObject
 {
+    private static readonly TimeSpan NightlyTempCleanTime = new(23, 0, 0);
+
     private readonly CancellationTokenSource _cancellation = new();
+    private readonly DispatcherTimer _tempCleanTimer = new();
     private CancellationTokenSource? _scanCancellation;
+    private DateTime _lastTempCleanDate = DateTime.MinValue;
+    private bool _tempCleanScheduled;
 
     private bool _isScanning;
     private bool _isCleaning;
+    private bool _isConfirming;
     private bool _showOnlyAvailable = true;
     private bool _batchSelection;
     private double _scanProgress;
@@ -88,7 +95,7 @@ public sealed class MainViewModel : ObservableObject
     public bool ShowDemoBanner => IsDemo;
     public string SafetyNote => IsDemo
         ? "当前为演示数据，不会读取或删除任何本机文件。"
-        : "仅清理白名单缓存；个人文档与代码不会被改动；占用中的文件会自动跳过。";
+        : "仅清理白名单缓存，不碰个人文件；程序运行期间每天 23:00 自动清理用户临时文件；占用中的文件自动跳过。";
 
     public bool IsScanning
     {
@@ -247,13 +254,162 @@ public sealed class MainViewModel : ObservableObject
         await ScanAsync();
     }
 
+    public void StartScheduledTempClean()
+    {
+        if (IsDemo || _tempCleanScheduled)
+        {
+            return;
+        }
+
+        _tempCleanScheduled = true;
+        _tempCleanTimer.Tick += OnTempCleanTimerTick;
+        ScheduleNextTempClean();
+    }
+
     public void Cancel()
     {
         _scanCancellation?.Cancel();
         _cancellation.Cancel();
+        _tempCleanTimer.Stop();
     }
 
-    private bool CanStartWork() => !IsScanning && !IsCleaning;
+    private void ScheduleNextTempClean()
+    {
+        DateTime now = DateTime.Now;
+        DateTime next = now.Date.Add(NightlyTempCleanTime);
+        if (next <= now)
+        {
+            next = next.AddDays(1);
+        }
+
+        TimeSpan interval = next - now;
+        if (interval < TimeSpan.FromSeconds(1))
+        {
+            interval = TimeSpan.FromSeconds(1);
+        }
+
+        _tempCleanTimer.Interval = interval;
+        _tempCleanTimer.Start();
+        AppLog.Write($"SCHEDULED TEMP CLEAN next={next:yyyy-MM-dd HH:mm:ss}");
+    }
+
+    private async void OnTempCleanTimerTick(object? sender, EventArgs e)
+    {
+        _tempCleanTimer.Stop();
+
+        try
+        {
+            if (_cancellation.IsCancellationRequested || _lastTempCleanDate.Date == DateTime.Today)
+            {
+                return;
+            }
+
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                if (CanStartWork())
+                {
+                    _lastTempCleanDate = DateTime.Today;
+                    await RunScheduledTempCleanAsync();
+                    return;
+                }
+
+                if (attempt < 5)
+                {
+                    AppLog.Write($"SCHEDULED TEMP CLEAN waiting busy attempt={attempt + 1}");
+                    await Task.Delay(TimeSpan.FromSeconds(30), _cancellation.Token);
+                }
+            }
+
+            AppLog.Write("SCHEDULED TEMP CLEAN skipped: app busy");
+        }
+        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
+        {
+            // Window is closing.
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("SCHEDULED TEMP CLEAN error: " + ex);
+        }
+        finally
+        {
+            if (!_cancellation.IsCancellationRequested)
+            {
+                ScheduleNextTempClean();
+            }
+        }
+    }
+
+    private async Task RunScheduledTempCleanAsync()
+    {
+        CleanItem? item = Items.FirstOrDefault(i => i.Id == "user-temp");
+        if (item is null)
+        {
+            AppLog.Write("SCHEDULED TEMP CLEAN skipped: user-temp item missing");
+            return;
+        }
+
+        IsCleaning = true;
+        StatusText = "23:00 定时清理用户临时文件…";
+        item.IsBusy = true;
+        item.StatusText = "定时清理中…";
+        item.StatusKind = "busy";
+        AppLog.Write("SCHEDULED TEMP CLEAN start");
+
+        try
+        {
+            CleanOutcome outcome = await Cleaner.CleanAsync(item, _cancellation.Token);
+            item.Selected = false;
+
+            long residual = await Task.Run(
+                () => PathResolver.ExpandAll(item.Paths).Sum(PathResolver.GetSize),
+                _cancellation.Token);
+            item.SizeBytes = residual;
+            item.Available = residual > 0;
+
+            if (outcome.Success)
+            {
+                item.StatusText = outcome.FreedBytes > 0
+                    ? $"定时清理 · 释放 {ByteFormat.Size(outcome.FreedBytes)}"
+                    : "定时清理完成";
+                item.StatusKind = "ok";
+            }
+            else
+            {
+                item.StatusText = "定时清理未完成：" + Shorten(outcome.Detail, 36);
+                item.StatusKind = "warn";
+            }
+
+            StatusText = outcome.Success
+                ? $"23:00 定时清理完成 · 释放 {ByteFormat.Size(outcome.FreedBytes)}"
+                : "23:00 定时清理未完成 · 占用中的文件已跳过";
+            AppLog.Write(
+                $"SCHEDULED TEMP CLEAN done freed={outcome.FreedBytes} deleted={outcome.DeletedFiles} failed={outcome.FailedFiles} detail={outcome.Detail}");
+        }
+        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
+        {
+            item.StatusText = "定时清理已取消";
+            item.StatusKind = "warn";
+            AppLog.Write("SCHEDULED TEMP CLEAN canceled");
+        }
+        catch (Exception ex)
+        {
+            item.StatusText = "定时清理失败：" + Shorten(ex.Message, 36);
+            item.StatusKind = "error";
+            StatusText = "23:00 定时清理失败，详见日志";
+            AppLog.Write("SCHEDULED TEMP CLEAN error: " + ex);
+        }
+        finally
+        {
+            item.IsBusy = false;
+            IsCleaning = false;
+            UpdateSelectability();
+            UpdateDriveInfo();
+            ItemsView.Refresh();
+            RecalculateTotals();
+        }
+    }
+
+    private bool CanStartWork() => !IsScanning && !IsCleaning && !_isConfirming;
 
     private bool FilterItem(object obj)
     {
@@ -363,7 +519,18 @@ public sealed class MainViewModel : ObservableObject
             Owner = Application.Current.MainWindow
         };
 
-        if (dialog.ShowDialog() != true)
+        bool confirmed;
+        _isConfirming = true;
+        try
+        {
+            confirmed = dialog.ShowDialog() == true;
+        }
+        finally
+        {
+            _isConfirming = false;
+        }
+
+        if (!confirmed)
         {
             return;
         }
