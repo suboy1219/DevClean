@@ -58,6 +58,7 @@ To preview the UI without reading or deleting anything on this machine:
 - Per-item results, skip reasons, and total space reclaimed after cleaning
 - Local logs at `%LOCALAPPDATA%\DevClean\logs`
 - Headless CLI for automation and verification
+- Help menu with usage help, the GitHub project page, and manual update checks that open the release page
 
 ## Coverage
 
@@ -154,4 +155,4 @@ docs/              README screenshots (demo data)
 
 ## Check for updates
 
-Choose **Help → Check for updates** (帮助 → 检测更新) in the window. The app compares its version with the latest stable GitHub release and offers to open the release page when an update is available. It also reports missing releases and connection errors.
+Choose **Help → Check for updates** (帮助 → 检测更新) in the window. The app compares its version with the latest stable GitHub release and offers to open the release page when an update is available. It also reports missing releases and connection errors. **GitHub project page** in the same Help menu opens the source repository directly.
