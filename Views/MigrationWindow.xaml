@@ -1,0 +1,61 @@
+<Window x:Class="DevClean.Views.MigrationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="目录迁移到 D 盘" Width="1120" Height="730" MinWidth="980" MinHeight="650"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource PageBg}" Closing="OnClosing">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="把开发工具目录迁移到 D 盘" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+            <TextBlock Text="先复制校验并保留原路径，再确认工具正常，最后释放 C 盘原备份。迁移期间请关闭相关程序。"
+                       Margin="0,8,0,0" FontSize="12" Foreground="{StaticResource SubText}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Border Grid.Row="1" Margin="0,16,0,12" Padding="14,12" Background="{StaticResource AccentSoft}" CornerRadius="10">
+            <StackPanel>
+                <TextBlock x:Name="SummaryText" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
+                <TextBlock x:Name="TargetText" Margin="0,4,0,0" FontSize="11.5" Foreground="{StaticResource SubText}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <DataGrid x:Name="CandidateList" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                  SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Line}"
+                  BorderBrush="{StaticResource Line}" RowHeight="56" Background="White"
+                  FontSize="12" SelectionChanged="OnSelectionChanged">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="目录" Binding="{Binding Name}" Width="210"/>
+                <DataGridTextColumn Header="大小" Binding="{Binding SizeText}" Width="90"/>
+                <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <Border Grid.Row="3" Background="White" CornerRadius="10" Padding="14,12" Margin="0,12,0,0">
+            <StackPanel>
+                <TextBlock Text="{Binding SelectedItem.Description, ElementName=CandidateList}" TextWrapping="Wrap" Foreground="{StaticResource Ink}"/>
+                <TextBlock Margin="0,7,0,0" FontSize="11" Foreground="{StaticResource SubText}" TextWrapping="Wrap">
+                    <Run Text="原位置："/><Run Text="{Binding SelectedItem.Source, ElementName=CandidateList, Mode=OneWay}"/>
+                </TextBlock>
+                <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource SubText}" TextWrapping="Wrap">
+                    <Run Text="迁移到："/><Run Text="{Binding SelectedItem.Target, ElementName=CandidateList, Mode=OneWay}"/>
+                </TextBlock>
+                <TextBlock Margin="0,7,0,0" Text="D 盘须保持连接且盘符不变。恢复时以 D 盘当前数据为准，可能需要 C 盘有足够空间。"
+                           FontSize="11" Foreground="{StaticResource Amber}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="4" Margin="0,12,0,12">
+            <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="4" Visibility="Collapsed" Margin="0,0,0,8"/>
+            <TextBlock x:Name="StatusText" Text="请选择目录。不会自动执行迁移。" TextWrapping="Wrap" Foreground="{StaticResource SubText}" FontSize="11.5"/>
+        </StackPanel>
+        <DockPanel Grid.Row="5" LastChildFill="False">
+            <Button x:Name="RefreshButton" DockPanel.Dock="Left" Content="重新检测" Style="{StaticResource SecondaryButton}" Click="OnRefresh"/>
+            <Button x:Name="OpenButton" DockPanel.Dock="Left" Content="打开目标目录" Margin="8,0,0,0" Style="{StaticResource GhostButton}" Click="OnOpenTarget"/>
+            <Button x:Name="MoveButton" DockPanel.Dock="Right" Content="迁移到 D 盘" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Click="OnMigrate"/>
+            <Button x:Name="ReleaseButton" DockPanel.Dock="Right" Content="释放原备份" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Click="OnRelease"/>
+            <Button x:Name="RestoreButton" DockPanel.Dock="Right" Content="恢复 / 撤销" Style="{StaticResource SecondaryButton}" Click="OnRestore"/>
+        </DockPanel>
+    </Grid>
+</Window>

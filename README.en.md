@@ -4,7 +4,7 @@
 
 English | [简体中文](README.md)
 
-Current version **v1.0.3** · [Changelog](CHANGELOG.md)
+Current version **v1.1.0** · [Changelog](CHANGELOG.md)
 
 A Windows disk cleanup tool built for developers. It scans system caches and developer
 toolchain caches, groups them by size and risk, and only deletes the items you select.
@@ -133,6 +133,8 @@ DevClean.exe --scan --json       # JSON output
 DevClean.exe --scan --out report.txt
 DevClean.exe --clean-safe --yes  # Delete all "Safe" items (destructive)
 DevClean.exe --selftest          # Self-test the deletion engine
+DevClean.exe --migration-list    # List supported migration directories (read-only)
+DevClean.exe --migration-selftest # Exercise migration and recovery in disposable test folders
 DevClean.exe --help
 ```
 

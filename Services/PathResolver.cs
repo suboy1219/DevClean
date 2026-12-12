@@ -13,7 +13,7 @@ public static class PathResolver
         {
             foreach (string path in Expand(pattern))
             {
-                if (seen.Add(path))
+                if (!IsMigrationWorkPath(path) && !HasReparsePointInPath(path) && seen.Add(path))
                 {
                     result.Add(path);
                 }
@@ -137,6 +137,7 @@ public static class PathResolver
 
     public static long GetSize(string path)
     {
+        if (IsMigrationWorkPath(path) || HasReparsePointInPath(path)) return 0;
         try
         {
             if (File.Exists(path))
@@ -194,6 +195,7 @@ public static class PathResolver
             {
                 foreach (DirectoryInfo sub in info.EnumerateDirectories())
                 {
+                    if (IsMigrationWorkPath(sub.FullName)) continue;
                     try
                     {
                         if ((sub.Attributes & FileAttributes.ReparsePoint) != 0)
@@ -217,6 +219,27 @@ public static class PathResolver
 
         return total;
     }
+
+    public static bool HasReparsePointInPath(string path)
+    {
+        string? current = Path.GetFullPath(path);
+        while (current is not null)
+        {
+            try
+            {
+                if ((File.Exists(current) || Directory.Exists(current)) &&
+                    (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return true;
+            }
+            catch { return true; }
+            current = Path.GetDirectoryName(current);
+        }
+        return false;
+    }
+
+    public static bool IsMigrationWorkPath(string path) => Path.GetFullPath(path)
+        .Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries)
+        .Any(part => part.EndsWith(".devclean-backup", StringComparison.OrdinalIgnoreCase) ||
+                     part.EndsWith(".devclean-restore", StringComparison.OrdinalIgnoreCase));
 
     public static bool CommandExists(string fileName)
     {

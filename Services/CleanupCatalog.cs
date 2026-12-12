@@ -151,13 +151,13 @@ public static class CleanupCatalog
             "用 DISM 清理已被取代的 Windows 组件版本",
             CleanMode.Command, RiskLevel.Caution, true,
             Array.Empty<string>(),
-            "耗时约 5-20 分钟，期间请不要关机；清理后无法卸载已安装的更新。",
+            "耗时约 5-20 分钟，期间请不要关机；由 Windows 清理已被取代的组件，不使用 /ResetBase。",
             "dism.exe", "/Online /Cleanup-Image /StartComponentCleanup");
 
         Add(GroupSystem, "Windows 系统", "hibernation", "休眠文件（hiberfil.sys）",
             "关闭休眠与快速启动，释放与内存容量相当的磁盘空间",
             CleanMode.Command, RiskLevel.Danger, true,
-            Array.Empty<string>(),
+            new[] { @"%SystemDrive%\hiberfil.sys" },
             "会同时关闭快速启动。需要恢复时，在管理员命令行执行 powercfg /hibernate on。",
             "powercfg.exe", "/hibernate off");
 
@@ -272,6 +272,41 @@ public static class CleanupCatalog
             },
             "不会影响插件、设置与已打开的工作区。");
 
+        Add(GroupDev, "开发工具缓存", "editor-vsix-cache", "VS Code / Cursor 扩展安装包缓存",
+            "已下载的 VSIX 扩展安装包，不是已安装的扩展目录",
+            CleanMode.DeleteContents, RiskLevel.Caution, false,
+            new[]
+            {
+                @"%APPDATA%\Code\CachedExtensionVSIXs",
+                @"%APPDATA%\Code - Insiders\CachedExtensionVSIXs",
+                @"%APPDATA%\Cursor\CachedExtensionVSIXs"
+            },
+            "建议退出编辑器后清理；以后安装或更新扩展需要重新下载，离线时请保留。");
+
+        Add(GroupDev, "开发工具缓存", "cursor-cache", "Cursor 缓存",
+            "Cursor 的网页、代码、GPU 缓存与日志",
+            CleanMode.DeleteContents, RiskLevel.Safe, false,
+            new[]
+            {
+                @"%APPDATA%\Cursor\Cache",
+                @"%APPDATA%\Cursor\CachedData",
+                @"%APPDATA%\Cursor\Code Cache",
+                @"%APPDATA%\Cursor\GPUCache",
+                @"%APPDATA%\Cursor\logs"
+            },
+            "建议退出 Cursor 后清理；保留 User、Backups、IndexedDB、工作区和已安装扩展。");
+
+        Add(GroupDev, "开发工具缓存", "deveco-cache", "DevEco Studio 缓存与索引",
+            "华为 DevEco Studio 的 IDE 缓存、索引与日志",
+            CleanMode.DeleteContents, RiskLevel.Caution, false,
+            new[]
+            {
+                @"%LOCALAPPDATA%\Huawei\DevEcoStudio*\caches",
+                @"%LOCALAPPDATA%\Huawei\DevEcoStudio*\index",
+                @"%LOCALAPPDATA%\Huawei\DevEcoStudio*\log"
+            },
+            "请退出 IDE 后清理；首次打开项目会重建索引，保留 SDK、模拟器、项目及配置。");
+
         Add(GroupDev, "开发工具缓存", "vs-cache", "Visual Studio 缓存",
             "VS 组件模型缓存、扩展缓存与反馈日志",
             CleanMode.DeleteContents, RiskLevel.Safe, false,
@@ -374,9 +409,43 @@ public static class CleanupCatalog
             "部分文件被应用占用时会跳过。");
 
         Add(GroupApps, "浏览器与常用应用", "office-cache", "Office 文档缓存",
-            "Office 打开文档时生成的本地缓存",
-            CleanMode.DeleteContents, RiskLevel.Safe, false,
-            new[] { @"%LOCALAPPDATA%\Microsoft\Office\16.0\OfficeFileCache" });
+            "可能包含尚未同步的 Office 云端文档，仅统计占用",
+            CleanMode.ReportOnly, RiskLevel.Caution, false,
+            new[] { @"%LOCALAPPDATA%\Microsoft\Office\16.0\OfficeFileCache" },
+            "请先在 Office / OneDrive 中确认同步完成，再使用 Office 自带的缓存管理功能；不要直接删除此目录。");
+
+        Add(GroupApps, "浏览器与常用应用", "doubao-cache", "豆包网页缓存",
+            "豆包客户端配置文件的网页、代码与 GPU 缓存",
+            CleanMode.DeleteContents, RiskLevel.Caution, false,
+            new[]
+            {
+                @"%LOCALAPPDATA%\Doubao\User Data\*\Cache",
+                @"%LOCALAPPDATA%\Doubao\User Data\*\Code Cache",
+                @"%LOCALAPPDATA%\Doubao\User Data\*\GPUCache"
+            },
+            "请退出豆包后清理；保留 IndexedDB、登录信息、沙箱环境、运行时与下载数据。");
+
+        string[] electronApps =
+        {
+            @"%APPDATA%\douyin",
+            @"%APPDATA%\Longbridge Pro",
+            @"%APPDATA%\uSmart",
+            @"%APPDATA%\appGallery",
+            @"%APPDATA%\dashboard-app",
+            @"%APPDATA%\YE-1A",
+            @"%APPDATA%\YE-2A",
+            @"%APPDATA%\YE-2B"
+        };
+        Add(GroupApps, "浏览器与常用应用", "electron-web-cache", "常用 Electron 应用网页缓存",
+            "抖音、长桥、盈立及部分桌面应用的网页、代码与 GPU 缓存",
+            CleanMode.DeleteContents, RiskLevel.Caution, false,
+            electronApps.SelectMany(root => new[]
+            {
+                root + @"\Cache", root + @"\Code Cache", root + @"\GPUCache",
+                root + @"\Partitions\*\Cache", root + @"\Partitions\*\Code Cache",
+                root + @"\Partitions\*\GPUCache"
+            }).ToArray(),
+            "请先退出对应应用；仅处理列出的缓存子目录，保留聊天、账户、离线存储、交易记录与设置。");
 
         Add(GroupApps, "浏览器与常用应用", "store-cache", "Microsoft Store 缓存",
             "商店应用安装与页面缓存",
@@ -402,6 +471,30 @@ public static class CleanupCatalog
             CleanMode.ReportOnly, RiskLevel.Caution, false,
             new[] { @"%USERPROFILE%\Downloads" },
             "请手动确认后再删除，避免误删需要的文件。");
+
+        Add(GroupOther, "其他与排查", "codex-runtimes", "Codex 运行时与依赖（仅统计）",
+            "Codex 桌面程序和工具所需的运行时、可执行文件与依赖",
+            CleanMode.ReportOnly, RiskLevel.Caution, false,
+            new[] { @"%LOCALAPPDATA%\OpenAI\Codex", @"%USERPROFILE%\.cache\codex-runtimes" },
+            "这些目录包含正在使用的程序组件；不要当作普通缓存删除，建议通过应用更新或卸载管理。");
+
+        Add(GroupOther, "其他与排查", "editor-extensions", "编辑器已安装扩展（仅统计）",
+            "VS Code 与 Cursor 已安装的扩展及其依赖",
+            CleanMode.ReportOnly, RiskLevel.Caution, false,
+            new[] { @"%USERPROFILE%\.vscode\extensions", @"%USERPROFILE%\.cursor\extensions" },
+            "请在编辑器的扩展管理页面卸载不需要的扩展，与可清理的 VSIX 安装包缓存分开统计。");
+
+        Add(GroupOther, "其他与排查", "wps-components", "WPS 安装版本与插件（仅统计）",
+            "WPS Office 安装文件和插件，可能保留多个版本",
+            CleanMode.ReportOnly, RiskLevel.Caution, false,
+            new[] { @"%LOCALAPPDATA%\Kingsoft\WPS Office", @"%APPDATA%\kingsoft\wps\addons" },
+            "不能仅凭版本目录判断是否过期；请使用 WPS 自带管理或 Windows 已安装应用功能处理。");
+
+        Add(GroupOther, "其他与排查", "mobile-app-engine", "移动应用引擎（仅统计）",
+            "MobileAppEngine 程序及 Android 模拟器系统镜像",
+            CleanMode.ReportOnly, RiskLevel.Caution, false,
+            new[] { @"%ProgramFiles%\MobileAppEngine" },
+            "系统镜像不是可重建的普通缓存；不使用此功能时请从 Windows 已安装应用中卸载。");
 
         return items;
     }

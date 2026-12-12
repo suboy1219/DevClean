@@ -154,6 +154,8 @@ public static class Cleaner
                 continue;
             }
 
+            if (PathResolver.IsMigrationWorkPath(sub.FullName)) continue;
+
             bool isLink;
             try
             {
@@ -226,6 +228,12 @@ public static class Cleaner
     private static bool IsAllowedTarget(string fullPath, out string reason)
     {
         reason = string.Empty;
+
+        if (PathResolver.IsMigrationWorkPath(fullPath) || PathResolver.HasReparsePointInPath(fullPath))
+        {
+            reason = "目标路径经过链接，可能位于其他磁盘";
+            return false;
+        }
 
         string normalized = fullPath.TrimEnd('\\');
         string? root = Path.GetPathRoot(fullPath);

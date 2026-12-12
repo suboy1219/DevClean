@@ -26,6 +26,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _isScanning;
     private bool _isCleaning;
     private bool _isConfirming;
+    private bool _migrationOpen;
     private bool _showOnlyAvailable = true;
     private bool _batchSelection;
     private double _scanProgress;
@@ -409,7 +410,24 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanStartWork() => !IsScanning && !IsCleaning && !_isConfirming;
+    private bool CanStartWork() => !IsScanning && !IsCleaning && !_isConfirming && !_migrationOpen;
+
+    public bool CanManageMigrations => !IsDemo && CanStartWork();
+
+    public bool BeginMigrationManagement()
+    {
+        if (!CanManageMigrations) return false;
+        _migrationOpen = true;
+        NotifyCommands();
+        return true;
+    }
+
+    public async Task EndMigrationManagementAsync()
+    {
+        _migrationOpen = false;
+        NotifyCommands();
+        await ScanAsync();
+    }
 
     private bool FilterItem(object obj)
     {
@@ -795,6 +813,7 @@ public sealed class MainViewModel : ObservableObject
 
     private void NotifyCommands()
     {
+        OnPropertyChanged(nameof(CanManageMigrations));
         ScanCommand.RaiseCanExecuteChanged();
         CleanCommand.RaiseCanExecuteChanged();
         SelectSafeCommand.RaiseCanExecuteChanged();

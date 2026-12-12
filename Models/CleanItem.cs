@@ -99,7 +99,7 @@ public sealed class CleanItem : ObservableObject
 
     public string SizeText => IsReportOnly
         ? ByteFormat.Size(SizeBytes)
-        : IsCommand
+        : IsCommand && SizeBytes == 0
             ? "按需"
             : Available
                 ? ByteFormat.Size(SizeBytes)

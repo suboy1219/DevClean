@@ -4,7 +4,7 @@
 
 [English](README.en.md) | 简体中文
 
-当前版本 **v1.0.3** · [更新日志](CHANGELOG.md)
+当前版本 **v1.1.0** · [更新日志](CHANGELOG.md)
 
 面向开发者的 Windows C 盘清理工具。扫描系统和开发工具链的缓存目录，按大小与风险列出，
 勾选后清理。只处理内置白名单，不触碰个人文档与代码。
@@ -77,6 +77,11 @@ Docker prune / Unity / Unreal / Android 模拟器快照 / ccache。
 
 Chrome / Edge / Brave / Firefox / WebView2 / Office / Microsoft Store / NVIDIA。
 
+另支持 VS Code / Cursor 扩展安装包缓存、Cursor 缓存、DevEco Studio 缓存与索引。
+豆包及部分 Electron 应用仅处理明确列出的网页缓存目录，建议退出对应应用后清理。
+Codex 运行时、编辑器已安装扩展、WPS 组件、移动应用引擎及 Office 文档缓存仅统计，
+不会纳入可清理总量或自动清理。休眠文件会显示实际大小，但关闭休眠仍属于高风险操作。
+
 > 虚拟内存文件（pagefile.sys）和下载文件夹只统计大小，不会自动删除。
 > Docker 只有在检测到 `docker.exe` 时才会显示，执行的是 `docker system prune`，
 > 不会直接删除 WSL 虚拟磁盘。
@@ -111,6 +116,25 @@ dotnet run -c Release
 .\build.ps1
 ```
 
+## 目录迁移到 D 盘
+
+主界面右上角点击 **迁移到 D 盘**，查看支持的目录、大小、目标和状态。
+目前支持 VS Code / Cursor 已安装扩展、Android AVD 数据、NuGet 全局包、npm / pip 缓存、
+DevEco Studio 本地数据。仅迁移固定白名单中的用户目录，不移动 Windows、Program Files、
+个人文档或正在使用的 Codex 运行组件。
+
+1. 关闭对应工具，选择目录并点击 **迁移到 D 盘**。目标为 `D:\DevCleanData\<用户名>\<条目>`。
+2. 程序复制文件、时间和访问权限，并用 SHA-256 校验文件及附加数据流。
+   切换成功后原路径通过目录联接继续访问 D 盘；此时 C 盘原备份仍保留，尚未释放空间。
+3. 检查对应工具正常后，关闭工具并点击 **释放原备份**，验证后删除 C 盘原备份。
+4. 需要撤销时点击 **恢复 / 撤销**，以 D 盘当前数据恢复原目录。恢复可能需要 C 盘有足够空间，
+   完成后 D 盘副本保留供核对，不自动删除。
+
+D 盘必须是本地 NTFS 磁盘，迁移后需保持可用且盘符不变。目标已有数据时不会合并或覆盖；
+目录含链接、加密或离线文件时会停止迁移。发生中断后，原目录、备份及迁移记录会保留，
+可以重新打开迁移窗口恢复或撤销。迁移期间清理与定时清理暂停，后续 C 盘清理扫描不会跟随迁移链接，
+也不会处理迁移原备份或恢复副本。
+
 ## 命令行
 
 ```powershell
@@ -121,6 +145,8 @@ DevClean.exe --scan --json       # JSON 输出
 DevClean.exe --scan --out report.txt
 DevClean.exe --clean-safe --yes  # 自动清理“安全”级项目，会真实删除
 DevClean.exe --selftest          # 删除逻辑自检
+DevClean.exe --migration-list    # 只读列出迁移目录、状态与预计大小
+DevClean.exe --migration-selftest # 在独立临时测试目录验证迁移、校验与恢复
 DevClean.exe --help
 ```
 

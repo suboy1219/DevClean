@@ -39,7 +39,7 @@ public static class SizeScanner
         if (item.IsCommand)
         {
             item.Available = item.RequiresCommand is null || PathResolver.CommandExists(item.RequiresCommand);
-            item.SizeBytes = 0;
+            item.SizeBytes = PathResolver.ExpandAll(item.Paths).Sum(PathResolver.GetSize);
             return;
         }
 

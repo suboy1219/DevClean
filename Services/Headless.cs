@@ -15,6 +15,26 @@ public static class Headless
 
         try
         {
+            if (Has(args, "--ui-selftest")) return UiSelfTest.Run(writer);
+
+            if (Has(args, "--migration-selftest"))
+            {
+                return MigrationSelfTest.Run(writer);
+            }
+
+            if (Has(args, "--migration-list"))
+            {
+                string json = JsonSerializer.Serialize(new MigrationService().Inspect(), new JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                });
+                string? path = GetOption(args, "--out");
+                if (path is not null) File.WriteAllText(Path.GetFullPath(path), json, new UTF8Encoding(false));
+                writer.WriteLine(json);
+                return 0;
+            }
+
             if (Has(args, "--help") || Has(args, "-h"))
             {
                 PrintHelp(writer);
@@ -108,7 +128,7 @@ public static class Headless
                 output.AppendLine($"[{group.Key}]");
                 foreach (CleanItem item in group.Where(i => i.Available).OrderByDescending(i => i.SizeBytes))
                 {
-                    string size = item.IsCommand ? "命令   " : ByteFormat.Size(item.SizeBytes).PadLeft(8);
+                    string size = item.IsCommand && item.SizeBytes == 0 ? "命令   " : ByteFormat.Size(item.SizeBytes).PadLeft(8);
                     string risk = item.Risk switch
                     {
                         RiskLevel.Safe => "安全",
@@ -196,6 +216,26 @@ public static class Headless
             writer.WriteLine($"size measure: {measured} / {expected}");
             pass &= measured == expected;
 
+            var commandItem = new CleanItem
+            {
+                Id = "selftest-command-size",
+                Name = "Command size test",
+                Group = "Selftest",
+                Mode = CleanMode.Command,
+                CommandFile = "must-not-run.exe",
+                Paths = new[] { Path.Combine(sandbox, "a.bin") }
+            };
+            SizeScanner.ScanItem(commandItem);
+            bool commandSizeShown = commandItem.SizeBytes == 1024 && commandItem.SizeText != "按需";
+            writer.WriteLine($"command size measured without execution: {commandSizeShown}");
+            pass &= commandSizeShown;
+            File.Delete(Path.Combine(sandbox, "a.bin"));
+            SizeScanner.ScanItem(commandItem);
+            bool commandSizeReset = commandItem.SizeBytes == 0 && commandItem.SizeText == "按需";
+            writer.WriteLine($"missing command size reset: {commandSizeReset}");
+            pass &= commandSizeReset;
+            File.WriteAllBytes(Path.Combine(sandbox, "a.bin"), new byte[1024]);
+
             var (freed, deleted, failed) = Cleaner.DeleteDirectoryContentsForTest(sandbox);
             writer.WriteLine($"delete: freed={freed} deleted={deleted} failed={failed}");
             pass &= freed == expected && deleted == 3 && failed == 0;
@@ -262,6 +302,8 @@ DevClean - 面向开发者的 Windows 磁盘清理工具
   DevClean.exe --scan --out report.txt 扫描结果写入文件
   DevClean.exe --clean-safe --yes      清理所有"安全"级别的项目（无需确认）
   DevClean.exe --selftest              运行删除逻辑自检
+  DevClean.exe --migration-list        列出可迁移目录与状态（只读）
+  DevClean.exe --migration-selftest    在临时测试目录验证迁移与恢复
   DevClean.exe --help                  显示帮助
 
 安全说明:

@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using DevClean.Models;
 using DevClean.Services;
 using DevClean.ViewModels;
+using DevClean.Views;
 
 namespace DevClean;
 
@@ -30,6 +31,13 @@ public partial class MainWindow : Window
         Loaded -= OnLoaded;
         _viewModel.StartScheduledTempClean();
         await _viewModel.InitializeAsync();
+    }
+
+    private async void OnManageMigrations(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.BeginMigrationManagement()) return;
+        try { new MigrationWindow { Owner = this }.ShowDialog(); }
+        finally { await _viewModel.EndMigrationManagementAsync(); }
     }
 
     private void OnStateChanged(object? sender, EventArgs e)
