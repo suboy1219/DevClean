@@ -1,6 +1,6 @@
 # DevClean
 
-官网: [https://suboy1219.github.io/suboy](https://suboy1219.github.io/suboy)
+**Project website:** [English](https://suboy1219.github.io/suboy/en/tools/dev-clean/) · [简体中文](https://suboy1219.github.io/suboy/tools/dev-clean/)
 
 English | [简体中文](README.md)
 
