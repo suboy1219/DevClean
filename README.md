@@ -2,7 +2,8 @@
 
 **DevClean is a Windows disk cleanup tool for developers that scans allowlisted system and developer tool caches, reports their size and risk, and lets users select what to clean.**
 
-官网: [https://suboy1219.github.io/suboy](https://suboy1219.github.io/suboy)
+**项目介绍 / Project website:** [简体中文](https://suboy1219.github.io/suboy/tools/dev-clean/) · [English](https://suboy1219.github.io/suboy/en/tools/dev-clean/)
+
 
 [English](README.en.md) | 简体中文
 
